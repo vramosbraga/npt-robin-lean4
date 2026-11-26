@@ -1,13 +1,14 @@
 # NPT-Robin: Lean 4 Formalization of Absolute-Deficit Dynamics
 
-A machine-verified Lean 4 / Mathlib 4 formalization of the **Number Periodic Table (NPT)** structural chain—connecting elementary remainder complements (`n % d`), divisor sums ($\sigma(n)$), LCM–totient decompositions of $\psi(n) = \log L_n$, and the local replication-extension dynamics of Robin's absolute deficit $D(n)$, bridging directly to Mathlib's `RiemannHypothesis`.
+A machine-verified Lean 4 / Mathlib 4 formalization of the **Number Periodic Table (NPT)** structural chain—connecting elementary remainder complements (`n % d`), divisor sums ($\sigma(n)$), LCM–totient decompositions of $\psi(n) = \log L_n$, exact prime-step replication-extension dynamics of Robin's absolute deficit $D(n)$, and support-preserving $L_P \to \text{CA}$ positivity transfers, bridging directly to Mathlib's `RiemannHypothesis`.
 
-## Verification Summary
+## Verification Summary (v1.1)
 
 - **Toolchain:** Lean `v4.37.0-rc1` / Mathlib 4
 - **Core File:** `NptRobin.lean`
-- **Status:** **10 / 10 core theorems verified** with **0 errors**, **0 `sorry`s**
+- **Status:** **15 / 15 audited theorems verified** with **0 errors**, **0 `sorry`s**
 - **Axioms used:** Standard Lean/Mathlib axioms only — `[propext, Classical.choice, Quot.sound]`
+- **What's New in v1.1:** Eliminated the `hsigma` hypothesis by proving `sigma_mul_prime` unconditionally from `Nat.Prime p`, proved `sigma_div_eq_U_mul_F` for the true Euler product $F(n) = \prod_{p^a \parallel n}(1 - p^{-(a+1)})$, and formalized the support-preserving $L_P \to \text{CA}$ transfer laws (`U_eq_of_same_primeFactors`, `D_div_sub_D_div_of_same_primeFactors`, `D_pos_of_same_primeFactors_and_budget`).
 
 ## Verified Theorems
 
@@ -16,51 +17,54 @@ A machine-verified Lean 4 / Mathlib 4 formalization of the **Number Periodic Tab
 | `NptRobin.NPT` | `impulse_eq_ite_dvd` | Exact remainder-complement impulse identity for divisibility (`d ∣ n`). |
 | `NptRobin.NPT` | `sigma_eq_rowCompSum_diff` | Expresses the divisor sum $\sigma(n)$ as a first difference of NPT row complement sums. |
 | `NptRobin.NPT` | `sum_sigma_eq_rowCompSum` | Telescoping identity linking cumulative divisor sums $\sum_{k \le n} \sigma(k)$ to the NPT row sum. |
-| `NptRobin.NPT` | `prime_iff_rowCompSum_diff_eq_two` | Structural primality criterion via the NPT row-complement difference. |
+| `NptRobin.NPT` | `prime_iff_rowCompSum_diff_eq_two` | Structural primality criterion via the NPT row-complement difference ($n \ge 2$). |
 | `NptRobin.LCMTotient` | `totient_L_eq_prod` | Exact Euler totient product formula for $L_n = \mathrm{lcm}(1, \dots, n)$. |
-| `NptRobin.LCMTotient` | `log_L_eq_log_totient_add_sum` | Exact decomposition of Chebyshev's $\psi(n) = \log L_n$ into $\log \varphi(L_n)$ plus a prime-power sum. |
+| `NptRobin.LCMTotient` | `log_L_eq_log_totient_add_sum` | Exact decomposition of Chebyshev's $\psi(n) = \log L_n$ into $\log \varphi(L_n)$ plus $\sum_{p \le n} \log\frac{p}{p-1}$. |
 | `NptRobin.Robin` | `D_eq_A_add_B` | Decomposition of Robin's absolute deficit $D(n) = e^\gamma n \log\log n - \sigma(n)$ into saturation loss $A(n)$ and ceiling residual $B(n)$. |
-| `NptRobin.Robin` | `D_mul_prime` | Exact prime-step replication-extension law for $D(pN)$ in terms of $p \cdot D(N)$, smooth ceiling gain $G_p(N)$, and discrete divisor cost $S_{p,a}(N)$. |
-| `NptRobin.Robin` | `D_mul_prime_gt_of_eta_lt` | Local positivity criterion for $D(pN)$ under the step-ratio condition $\eta < 1$. |
-| `NptRobin.Robin` | `taskC_on_L_of_RH` | Conditional bridge proving positivity of Robin's absolute deficit on $L_n$ directly from Mathlib's `RiemannHypothesis`. |
+| `NptRobin.Robin` | `sigma_mul_prime` | Unconditional prime-step divisor-sum law $\sigma(pN) = (p + \delta_{p,a})\sigma(N)$ for prime $p$ and $a = N.\text{factorization}\ p$. |
+| `NptRobin.Robin` | `D_mul_prime` | Exact unconditional prime-step replication-extension law $D(pN) = p D(N) + G_p(N) - S_{p,a}(N)$. |
+| `NptRobin.Robin` | `D_mul_prime_gt_of_eta_lt` | Unconditional strict-growth barrier: if $D(N) > 0$ and $\eta_{p,a}(N) < 1 - 1/p$, then $D(pN) > D(N)$. |
+| `NptRobin.Robin` | `sigma_div_eq_U_mul_F` | Unconditional Euler-product factorization $\sigma(n)/n = U(n)F(n)$ for $F(n) = \prod_{p^a \parallel n}(1 - p^{-(a+1)})$. |
+| `NptRobin.Robin` | `U_eq_of_same_primeFactors` | Proves $U(N) = U(M)$ whenever `N.primeFactors = M.primeFactors` (e.g., $L_P$ and colossally abundant $N_\varepsilon$). |
+| `NptRobin.Robin` | `D_div_sub_D_div_of_same_primeFactors` | Exact support-preserving transfer identity $D(N)/N - D(M)/M = e^\gamma \log(\log N / \log M) - U(M)(F(N) - F(M))$. |
+| `NptRobin.Robin` | `D_pos_of_same_primeFactors_and_budget` | Unconditional positivity transfer ($D(N) > 0$) along any support-preserving `RAISE` extension satisfying the finite-depth budget. |
+| `NptRobin.Robin` | `taskC_on_L_of_RH` | Conditional bridge proving $D(L_x) \ge \varepsilon A(L_x)$ eventually from `NicolasRHPackage` wired directly to Mathlib's `RiemannHypothesis`. |
 
 ## Scope & Mathematical Rigor
 
-- Theorems 1–9 are **unconditional** structural identities and inequalities verified directly in Lean 4.
-- Theorem 10 (`taskC_on_L_of_RH`) is **conditional** on Mathlib's `RiemannHypothesis`; this repository does not claim an independent proof of the Riemann Hypothesis.
+- Theorems 1–14 are **unconditional** structural identities and inequalities verified directly in Lean 4.
+- Theorem 15 (`taskC_on_L_of_RH`) is **conditional** on Mathlib's `RiemannHypothesis` via the explicit analytic-interface record `NicolasRHPackage`; this repository does not claim an independent proof of the Riemann Hypothesis.
 - The goal of this formalization is **local structural resolution**: while smooth asymptotic approximations (such as $e^\gamma n \log\log n$ or Mertens products) capture global envelopes, this framework tracks the exact discrete prime-by-prime mechanics of $D(n)$ right up against the Robin ceiling.
 
 ## How to Verify Locally
 
-Ensure [elan / Lean 4](https://www.google.com/search?q=https%3A%2F%2Flean-lang.org%2F) is installed, then clone and build:
+Ensure [elan / Lean 4](https://lean-lang.org/) is installed, then clone and verify:
 
 ```bash
-git clone https://github.com/<your-username>/npt-robin-lean4.git
+git clone https://github.com/vramosbraga/npt-robin-lean4.git
 cd npt-robin-lean4
 lake exe cache get
 lake env lean NptRobin.lean
 ```
 
-### Axiom Audit (Windows PowerShell)
+### Axiom Audit
 
-```powershell
-lake env lean NptRobin.lean
-```
-
-To print the exact axioms of all 10 theorems without modifying `NptRobin.lean`, uncomment the `-- #print axioms ...` lines at the bottom of `NptRobin.lean` and re-run `lake env lean NptRobin.lean`. Every theorem reports strictly:
+The `#print axioms` audit block at the bottom of `NptRobin.lean` runs automatically with `lake env lean NptRobin.lean`. All 15 audited theorems report strictly:
 
 ```text
 depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-## Related Publications (Zenodo)
+## Companion Papers & Related Publications
 
-- **Toward a Structural Proof of Robin's Inequality** (Oct 2026) — [https://zenodo.org/records/23240511](https://zenodo.org/records/23240511)
-- **Number Behaviorism and the Number Periodic Table in Mathematics Education** (Oct 2026) — [https://zenodo.org/records/23271784](https://zenodo.org/records/23271784)
-- **From the Residue Table to Divisor Sums** (July 2026) — [https://zenodo.org/records/20821488](https://zenodo.org/records/20821488)
-- **Chebyshev Function, Totient of the LCM, and Structural Reformulations of RH** (Sept 2025) — [https://zenodo.org/records/17019899](https://zenodo.org/records/17019899)
+- **Exact Residue Ledgers, LCM–Totient Identities, and Absolute-Deficit Dynamics for Robin's Inequality (v1.1, Nov 2026)** — [Zenodo (DOI: 10.5281/zenodo.24564356)](https://doi.org/10.5281/zenodo.24564356) | [aiXiv (2611.03098)](https://www.google.com/search?q=https%3A%2F%2Faixiv.online%2Fabs%2F2611.03098) *(updates v1.0: [10.5281/zenodo.24457010](https://doi.org/10.5281/zenodo.24457010))*
+- **From Formal Verification to Human Understanding: Why AI Theorem-Proving Needs a Discrete Interpretability Layer (Nov 2026)** — [https://doi.org/10.5281/zenodo.24539029](https://doi.org/10.5281/zenodo.24539029)
+- **Toward a Structural Proof of Robin's Inequality (Oct 2026)** — [https://zenodo.org/records/23240511](https://www.google.com/search?q=https%3A%2F%2Fzenodo.org%2Frecords%2F23240511)
+- **Number Behaviorism and the Number Periodic Table in Mathematics Education (Oct 2026)** — [https://zenodo.org/records/23271784](https://www.google.com/search?q=https%3A%2F%2Fzenodo.org%2Frecords%2F23271784)
+- **From the Residue Table to Divisor Sums (July 2026)** — [https://zenodo.org/records/20821488](https://www.google.com/search?q=https%3A%2F%2Fzenodo.org%2Frecords%2F20821488)
+- **Chebyshev Function, Totient of the LCM, and Structural Reformulations of RH (Sept 2025)** — [https://zenodo.org/records/17019899](https://www.google.com/search?q=https%3A%2F%2Fzenodo.org%2Frecords%2F17019899)
 
 ## Author & License
 
-- **Author:** Vinicius Ramos Braga — Independent Researcher ([ORCID: 0009-0000-6000-4634](https://orcid.org/0009-0000-6000-4634))
+- **Author:** Vinicius Ramos Braga — Independent Researcher ([ORCID: 0009-0000-6000-4634](https://www.google.com/search?q=https%3A%2F%2Forcid.org%2F0009-0000-6000-4634))
 - **License:** [Apache License 2.0](https://www.google.com/search?q=LICENSE)
