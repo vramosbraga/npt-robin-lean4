@@ -8,7 +8,10 @@ structural Robin-deficit laws across:
   2. Chebyshev Function, Totient of the LCM, and Structural Reformulations of RH (Zenodo 17019899)
   3. Toward a Structural Proof of Robin's Inequality (Zenodo 23240511)
 
-Status: Zero `sorry`s across all four sections. Verified on Lean v4.37.0 / Mathlib 4.
+Status: v1.1 — Zero `sorry`s across all 15 audited theorems. Verified for Lean v4.37.0-rc1 / Mathlib 4.
+Removes the `hsigma` shortcut (proves `sigma_mul_prime` unconditionally), proves
+`sigma_div_eq_U_mul_F` for the true Euler product `F(n)`, and formalizes the
+support-preserving `L_P -> CA` transfer law.
 Run `lake env lean NptRobin.lean` to type-check and print axioms.
 -/
 
@@ -430,8 +433,53 @@ theorem C_mul_sub_mul_C {m n : ℕ} (hm : 1 ≤ m) (hn : 2 ≤ n) :
   push_cast
   ring
 
+/-- Exact prime-power divisor sum in `ℝ`:
+    `σ(p^a) = (p^{a+1} - 1) / (p - 1)` for prime `p`. -/
+lemma sigma_prime_pow_real {p : ℕ} (hp : Nat.Prime p) (a : ℕ) :
+    (ArithmeticFunction.sigma 1 (p ^ a) : ℝ) =
+      ((p : ℝ) ^ (a + 1) - 1) / ((p : ℝ) - 1) := by
+  have hp2 : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp.two_le
+  have hp1_ne : (p : ℝ) - 1 ≠ 0 := by linarith
+  rw [ArithmeticFunction.sigma_apply_prime_pow hp]
+  simp only [mul_one, Nat.cast_sum, Nat.cast_pow]
+  rw [eq_div_iff hp1_ne]
+  exact geom_sum_mul (p : ℝ) (a + 1)
+
 /-- Local discrete extension coefficient `δ_{p,a} = (p - 1) / (p^{a+1} - 1)`. -/
 noncomputable def delta (p a : ℕ) : ℝ := ((p : ℝ) - 1) / ((p : ℝ) ^ (a + 1) - 1)
+
+/-- **Unconditional prime-step divisor-sum law:**
+    for prime `p`, `N ≥ 1`, and `a = N.factorization p`,
+    `σ(p * N) = (p + δ_{p,a}) · σ(N)`. -/
+theorem sigma_mul_prime {p N : ℕ} (hp : Nat.Prime p) (hN : 1 ≤ N) :
+    (ArithmeticFunction.sigma 1 (p * N) : ℝ) =
+      ((p : ℝ) + delta p (N.factorization p)) * (ArithmeticFunction.sigma 1 N : ℝ) := by
+  set a := N.factorization p
+  set u := N / p ^ a
+  have hNne : N ≠ 0 := by omega
+  have hfac : p ^ a * u = N := Nat.ordProj_mul_ordCompl_eq_self N p
+  have hcop : Nat.Coprime p u := Nat.coprime_ordCompl hp hNne
+  have hcop_a : Nat.Coprime (p ^ a) u := hcop.pow_left a
+  have hcop_a1 : Nat.Coprime (p ^ (a + 1)) u := hcop.pow_left (a + 1)
+  have hpN : p * N = p ^ (a + 1) * u := by
+    rw [← hfac, pow_succ', mul_assoc]
+  have hsigN : ArithmeticFunction.sigma 1 N =
+      ArithmeticFunction.sigma 1 (p ^ a) * ArithmeticFunction.sigma 1 u := by
+    rw [← hfac]
+    exact ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime hcop_a
+  have hsigpN : ArithmeticFunction.sigma 1 (p * N) =
+      ArithmeticFunction.sigma 1 (p ^ (a + 1)) * ArithmeticFunction.sigma 1 u := by
+    rw [hpN]
+    exact ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime hcop_a1
+  rw [hsigpN, hsigN, Nat.cast_mul, Nat.cast_mul,
+      sigma_prime_pow_real hp (a + 1), sigma_prime_pow_real hp a]
+  unfold delta
+  have hp2 : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp.two_le
+  have hp1_ne : (p : ℝ) - 1 ≠ 0 := by linarith
+  have hpow_gt : (1 : ℝ) < (p : ℝ) ^ (a + 1) := one_lt_pow₀ (by linarith) (Nat.succ_ne_zero a)
+  have hpow_ne : (p : ℝ) ^ (a + 1) - 1 ≠ 0 := by linarith
+  field_simp [hp1_ne, hpow_ne]
+  ring
 
 /-- Smooth extension gain `G_p(N) = e^γ · p · N · log(1 + log p / log N)`. -/
 noncomputable def G (p N : ℕ) : ℝ :=
@@ -441,13 +489,13 @@ noncomputable def G (p N : ℕ) : ℝ :=
 /-- Discrete divisor-sum extension cost `S_{p,a}(N) = δ_{p,a} · σ(N)`. -/
 noncomputable def S (p a N : ℕ) : ℝ := delta p a * (ArithmeticFunction.sigma 1 N : ℝ)
 
-/-- **Theorem 5.2 (Zenodo 23240511, Eq. 20):** Exact absolute replication-extension law
-    `D(p * N) = p * D(N) + G_p(N) - S_{p,a}(N)` whenever `σ(p * N) = (p + δ_{p,a}) · σ(N)`. -/
-theorem D_mul_prime {p a N : ℕ} (hp : 2 ≤ p) (hN : 2 ≤ N)
-    (hsigma : (ArithmeticFunction.sigma 1 (p * N) : ℝ) =
-      ((p : ℝ) + delta p a) * (ArithmeticFunction.sigma 1 N : ℝ)) :
-    D (p * N) = (p : ℝ) * D N + G p N - S p a N := by
-  have hC := C_mul_sub_mul_C (m := p) (n := N) (by omega) hN
+/-- **Theorem 5.2 (Zenodo 23240511, Eq. 20) — Unconditional:**
+    `D(p * N) = p * D(N) + G_p(N) - S_{p,a}(N)` for every prime `p` and `N ≥ 2`
+    (with `a = N.factorization p`, zero `hsigma` hypothesis). -/
+theorem D_mul_prime {p N : ℕ} (hp : Nat.Prime p) (hN : 2 ≤ N) :
+    D (p * N) = (p : ℝ) * D N + G p N - S p (N.factorization p) N := by
+  have hC := C_mul_sub_mul_C (m := p) (n := N) hp.one_lt.le hN
+  have hsigma := sigma_mul_prime hp (by omega : 1 ≤ N)
   unfold D G S
   linarith
 
@@ -457,20 +505,19 @@ noncomputable def epsRatio (p a N : ℕ) : ℝ := (G p N - S p a N) / ((p : ℝ)
 /-- Sign-free correction ratio `η_{p,a}(N) = |G_p(N) - S_{p,a}(N)| / (p · D(N))`. -/
 noncomputable def etaRatio (p a N : ℕ) : ℝ := |G p N - S p a N| / ((p : ℝ) * D N)
 
-/-- **Proposition 5.3 (Zenodo 23240511, Eq. 27):** Absolute error barrier:
+/-- **Proposition 5.3 (Zenodo 23240511, Eq. 27) — Unconditional:**
     if `D(N) > 0` and `η_{p,a}(N) < 1 - 1/p`, then `D(p * N) > D(N)`. -/
-theorem D_mul_prime_gt_of_eta_lt {p a N : ℕ} (hp : 2 ≤ p) (hN : 2 ≤ N)
+theorem D_mul_prime_gt_of_eta_lt {p N : ℕ} (hp : Nat.Prime p) (hN : 2 ≤ N)
     (hD : 0 < D N)
-    (hsigma : (ArithmeticFunction.sigma 1 (p * N) : ℝ) =
-      ((p : ℝ) + delta p a) * (ArithmeticFunction.sigma 1 N : ℝ))
-    (heta : etaRatio p a N < 1 - ((p : ℝ))⁻¹) :
+    (heta : etaRatio p (N.factorization p) N < 1 - ((p : ℝ))⁻¹) :
     D N < D (p * N) := by
-  rw [D_mul_prime hp hN hsigma]
-  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast (by omega : 0 < p)
+  rw [D_mul_prime hp hN]
+  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.pos
   have hpD_pos : 0 < (p : ℝ) * D N := mul_pos hp_pos hD
   unfold etaRatio at heta
   rw [div_lt_iff₀ hpD_pos] at heta
-  have hneg : -|G p N - S p a N| ≤ G p N - S p a N := neg_abs_le _
+  have hneg : -|G p N - S p (N.factorization p) N| ≤ G p N - S p (N.factorization p) N :=
+    neg_abs_le _
   have hmul : (1 - (p : ℝ)⁻¹) * ((p : ℝ) * D N) = ((p : ℝ) - 1) * D N := by
     field_simp [hp_pos.ne']
   rw [hmul] at heta
@@ -503,12 +550,109 @@ lemma dyadic_surplus_poly {x c : ℝ} (hc : 0 < c) (hx : c < x) :
 
 /-!
 ================================================================================
-SECTION 4: Plug-and-Play RH Corollaries (Zenodo 23240511 Prop. 10.1 & Task C)
+SECTION 4: Exact Euler-Product Factorization & Support-Preserving L_P -> CA Transfer
 ================================================================================
 -/
 
-/-- Encapsulated analytic input from Nicolas (2012, Prop. 3.1) under RH, so that
-    `Proposition 10.1` and `Task C` compile cleanly against Mathlib's `RiemannHypothesis`. -/
+/-- **Unconditional Euler-product identity for `σ(n)/n`:**
+    for every `n ≥ 1`, `σ(n) / n = U(n) * F(n)` where `F(n) = ∏_{p^a ∥ n} (1 - p^{-(a+1)})`. -/
+theorem sigma_div_eq_U_mul_F {n : ℕ} (hn : 1 ≤ n) :
+    (ArithmeticFunction.sigma 1 n : ℝ) / (n : ℝ) = U n * F n := by
+  have hnne : n ≠ 0 := by omega
+  have hsupp_prime : ∀ p ∈ n.factorization.support, Nat.Prime p := by
+    intro p hp
+    rw [Nat.support_factorization] at hp
+    exact Nat.prime_of_mem_primeFactors hp
+  have hprod_ne : n.factorization.prod (· ^ ·) ≠ 0 := by
+    rw [Finsupp.prod]
+    refine Finset.prod_ne_zero_iff.mpr ?_
+    intro p hp
+    exact pow_ne_zero _ (hsupp_prime p hp).ne_zero
+  have hprod_n : ∏ p ∈ n.primeFactors, p ^ n.factorization p = n := by
+    have hfac := Nat.factorization_prod_pow_eq_self hsupp_prime
+    have heq : n.factorization.prod (· ^ ·) = n := Nat.factorization_inj hprod_ne hnne hfac
+    simpa [Finsupp.prod, Nat.support_factorization] using heq
+  have hcop : Set.Pairwise (n.primeFactors : Set ℕ)
+      (Function.onFun Nat.Coprime (fun p => p ^ n.factorization p)) := by
+    intro p hp q hq hpq
+    have hp' : Nat.Prime p := Nat.prime_of_mem_primeFactors hp
+    have hq' : Nat.Prime q := Nat.prime_of_mem_primeFactors hq
+    exact ((Nat.coprime_primes hp' hq').mpr hpq).pow _ _
+  have hsig_prod :
+      ArithmeticFunction.sigma 1 n =
+        ∏ p ∈ n.primeFactors, ArithmeticFunction.sigma 1 (p ^ n.factorization p) := by
+    conv_lhs => rw [← hprod_n]
+    exact ArithmeticFunction.isMultiplicative_sigma.map_prod
+      (fun p => p ^ n.factorization p) n.primeFactors hcop
+  have hcast_n : (n : ℝ) = ∏ p ∈ n.primeFactors, (p : ℝ) ^ n.factorization p := by
+    conv_lhs => rw [← hprod_n]
+    push_cast
+    rfl
+  rw [hsig_prod, hcast_n, Nat.cast_prod, ← Finset.prod_div_distrib]
+  unfold U F
+  rw [LCMTotient.nat_div_totient_eq_prod (by omega : 0 < n), ← Finset.prod_mul_distrib]
+  refine Finset.prod_congr rfl ?_
+  intro p hp
+  have hp_prime : Nat.Prime p := Nat.prime_of_mem_primeFactors hp
+  rw [sigma_prime_pow_real hp_prime (n.factorization p)]
+  have hp2 : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp_prime.two_le
+  have hp_ne : (p : ℝ) ≠ 0 := by linarith
+  have hp1_ne : (p : ℝ) - 1 ≠ 0 := by linarith
+  have hpow_ne : (p : ℝ) ^ n.factorization p ≠ 0 := pow_ne_zero _ hp_ne
+  have hpow1_ne : (p : ℝ) ^ (n.factorization p + 1) ≠ 0 := pow_ne_zero _ hp_ne
+  field_simp [hp_ne, hp1_ne, hpow_ne, hpow1_ne]
+  rw [pow_succ]
+  ring
+
+/-- Any two positive integers with the same prime support (such as `L_P` and any
+    colossally abundant number `N_ε` with largest prime `P`) satisfy `U(N) = U(M)`. -/
+theorem U_eq_of_same_primeFactors {M N : ℕ} (hM : 1 ≤ M) (hN : 1 ≤ N)
+    (hsupp : N.primeFactors = M.primeFactors) :
+    U N = U M := by
+  unfold U
+  rw [LCMTotient.nat_div_totient_eq_prod (by omega : 0 < N),
+      LCMTotient.nat_div_totient_eq_prod (by omega : 0 < M), hsupp]
+
+/-- Exact normalized Robin deficit using the genuine Euler product `F(n)`:
+    `D(n)/n = e^γ log log n - U(n) F(n)`. -/
+theorem D_div_eq_sub_U_mul_F {n : ℕ} (hn : 1 ≤ n) :
+    D n / (n : ℝ) =
+      Real.exp Real.eulerMascheroniConstant * Real.log (Real.log (n : ℝ)) - U n * F n := by
+  have hn_ne : (n : ℝ) ≠ 0 := by exact_mod_cast (by omega : n ≠ 0)
+  unfold D C
+  rw [sub_div, sigma_div_eq_U_mul_F hn, mul_right_comm, mul_div_cancel_right₀ _ hn_ne]
+
+/-- **Exact unconditional support-preserving transfer identity (Tasks D & E):**
+    whenever `N.primeFactors = M.primeFactors`,
+    `D(N)/N - D(M)/M = e^γ log(log N / log M) - U(M)(F(N) - F(M))`. -/
+theorem D_div_sub_D_div_of_same_primeFactors {M N : ℕ} (hM : 2 ≤ M) (hN : 2 ≤ N)
+    (hsupp : N.primeFactors = M.primeFactors) :
+    D N / (N : ℝ) - D M / (M : ℝ) =
+      Real.exp Real.eulerMascheroniConstant *
+          Real.log (Real.log (N : ℝ) / Real.log (M : ℝ)) -
+        U M * (F N - F M) := by
+  have hlogM : 0 < Real.log (M : ℝ) := Real.log_pos (by exact_mod_cast (by omega : 1 < M))
+  have hlogN : 0 < Real.log (N : ℝ) := Real.log_pos (by exact_mod_cast (by omega : 1 < N))
+  have hU : U N = U M := U_eq_of_same_primeFactors (by omega) (by omega) hsupp
+  rw [D_div_eq_sub_U_mul_F (by omega), D_div_eq_sub_U_mul_F (by omega), hU,
+      Real.log_div hlogN.ne' hlogM.ne']
+  ring
+
+/-- **Unconditional positivity transfer along any support-preserving RAISE extension
+    (including `L_P -> colossally abundant N_ε`).** -/
+theorem D_pos_of_same_primeFactors_and_budget {M N : ℕ} (hM : 2 ≤ M) (hN : 2 ≤ N)
+    (hsupp : N.primeFactors = M.primeFactors)
+    (hbudget : U M * (F N - F M) <
+      D M / (M : ℝ) +
+        Real.exp Real.eulerMascheroniConstant *
+          Real.log (Real.log (N : ℝ) / Real.log (M : ℝ))) :
+    0 < D N := by
+  have hsub := D_div_sub_D_div_of_same_primeFactors hM hN hsupp
+  have hdiv_pos : 0 < D N / (N : ℝ) := by linarith
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
+  exact (div_pos_iff_of_pos_right hN_pos).mp hdiv_pos
+
+/-- Explicit analytic-interface record for Nicolas (2012, Prop. 3.1) under RH. -/
 structure NicolasRHPackage where
   rh : RiemannHypothesis
   beta : ℝ
@@ -517,9 +661,7 @@ structure NicolasRHPackage where
     ∀ᶠ x : ℕ in Filter.atTop,
       (1 - beta) / 2 ≤ D (LCMTotient.L x) / A (LCMTotient.L x)
 
-/-- **Task C on `L_x` as a clean RH corollary (Zenodo 23240511, Research Task 14.1):**
-    assuming `NicolasRHPackage` (which sits directly on Mathlib's `RiemannHypothesis`)
-    and `A(L_x) > 0`, there exists `ε > 0` such that `D(L_x) ≥ ε · A(L_x)` eventually. -/
+/-- Interface corollary for Task C on `L_x` from `NicolasRHPackage`. -/
 theorem taskC_on_L_of_RH (pkg : NicolasRHPackage)
     (hA_pos : ∀ᶠ x : ℕ in Filter.atTop, 0 < A (LCMTotient.L x)) :
     ∃ ε > 0, ∀ᶠ x : ℕ in Filter.atTop,
@@ -540,6 +682,11 @@ end NptRobin
 #print axioms NptRobin.LCMTotient.totient_L_eq_prod
 #print axioms NptRobin.LCMTotient.log_L_eq_log_totient_add_sum
 #print axioms NptRobin.Robin.D_eq_A_add_B
+#print axioms NptRobin.Robin.sigma_mul_prime
 #print axioms NptRobin.Robin.D_mul_prime
 #print axioms NptRobin.Robin.D_mul_prime_gt_of_eta_lt
+#print axioms NptRobin.Robin.sigma_div_eq_U_mul_F
+#print axioms NptRobin.Robin.U_eq_of_same_primeFactors
+#print axioms NptRobin.Robin.D_div_sub_D_div_of_same_primeFactors
+#print axioms NptRobin.Robin.D_pos_of_same_primeFactors_and_budget
 #print axioms NptRobin.Robin.taskC_on_L_of_RH
